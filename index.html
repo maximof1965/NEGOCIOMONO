@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEGOCIO DEL MONO - Sistema de Facturación</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Fuse.js (búsqueda inteligente - opcional) -->
+    <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0"></script>
+</head>
+<body>
+
+    <!-- ============================================ -->
+    <!-- PANTALLA DE LOGIN                            -->
+    <!-- ============================================ -->
+    <div id="vista-login" class="vista activa">
+        <div class="login-container">
+            <div class="login-icon">🐵</div>
+            <h1 class="login-title">NEGOCIO DEL <span>MONO</span></h1>
+            <p class="login-subtitle">Sistema de Facturación e Inventario</p>
+            <div class="login-form">
+                <div class="input-group">
+                    <label for="login-usuario">👤 Usuario</label>
+                    <input type="text" id="login-usuario" placeholder="Escribe tu usuario" autocomplete="off">
+                </div>
+                <div class="input-group">
+                    <label for="login-clave">🔒 Contraseña</label>
+                    <input type="password" id="login-clave" placeholder="Escribe tu contraseña">
+                </div>
+                <button id="btn-login" class="btn btn-primary btn-full" onclick="iniciarSesion()">Entrar</button>
+                <p id="login-error" class="error-msg" style="display:none;"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- CONTENEDOR PRINCIPAL (después del login)     -->
+    <!-- ============================================ -->
+    <div id="app-container" style="display:none;">
+
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="header-left">
+                <span class="header-logo">🐵</span>
+                <span class="header-title">NEGOCIO DEL MONO</span>
+            </div>
+            <div class="header-right">
+                <span id="header-usuario" class="header-user">👤 Admin</span>
+                <button class="btn-icon" onclick="cerrarSesion()" title="Cerrar sesión">🚪</button>
+            </div>
+        </header>
+
+        <!-- ============================================ -->
+        <!-- VISTA: DASHBOARD                             -->
+        <!-- ============================================ -->
+        <div id="vista-dashboard" class="vista-app activa">
+            <div class="page-content">
+                <h2 class="page-title">📊 Resumen del día</h2>
+                <p class="page-date" id="dashboard-fecha"></p>
+
+                <div class="stats-grid">
+                    <div class="stat-card stat-ventas">
+                        <div class="stat-icon">💰</div>
+                        <div class="stat-value" id="stat-total-ventas">$0</div>
+                        <div class="stat-label">Ventas hoy</div>
+                    </div>
+                    <div class="stat-card stat-facturas">
+                        <div class="stat-icon">🧾</div>
+                        <div class="stat-value" id="stat-num-ventas">0</div>
+                        <div class="stat-label">Facturas</div>
+                    </div>
+                    <div class="stat-card stat-productos">
+                        <div class="stat-icon">📦</div>
+                        <div class="stat-value" id="stat-total-productos">0</div>
+                        <div class="stat-label">Productos</div>
+                    </div>
+                    <div class="stat-card stat-alerta">
+                        <div class="stat-icon">⚠️</div>
+                        <div class="stat-value" id="stat-stock-bajo">0</div>
+                        <div class="stat-label">Stock bajo</div>
+                    </div>
+                </div>
+
+                <h3 class="section-heading">🕐 Últimas ventas de hoy</h3>
+                <div id="ultimas-ventas" class="ventas-list">
+                    <p class="empty-msg">No hay ventas hoy</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- VISTA: NUEVA VENTA                           -->
+        <!-- ============================================ -->
+        <div id="vista-venta" class="vista-app">
+            <div class="page-content">
+                <h2 class="page-title">🧾 Nueva Venta</h2>
+
+                <div class="search-container">
+                    <input type="text" id="buscar-producto-venta" class="search-input" placeholder="🔍 Buscar producto... (nombre, referencia, categoría)" oninput="buscarProductoVenta(this.value)">
+                    <div id="resultados-busqueda-venta" class="search-results" style="display:none;"></div>
+                </div>
+
+                <div id="carrito" class="carrito">
+                    <p class="empty-msg" id="carrito-vacio">Agrega productos para crear la venta</p>
+                </div>
+
+                <div id="carrito-footer" class="carrito-footer" style="display:none;">
+                    <div class="carrito-total">
+                        <span>TOTAL</span>
+                        <span id="carrito-total-valor">$0</span>
+                    </div>
+                    <button class="btn btn-success btn-full" onclick="registrarVenta()">✅ Registrar Venta</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- VISTA: HISTORIAL DE VENTAS                   -->
+        <!-- ============================================ -->
+        <div id="vista-historial" class="vista-app">
+            <div class="page-content">
+                <h2 class="page-title">📋 Historial de Ventas</h2>
+
+                <div class="filtros-fecha">
+                    <button class="btn-filtro activo" onclick="filtrarVentas('hoy', this)">Hoy</button>
+                    <button class="btn-filtro" onclick="filtrarVentas('ayer', this)">Ayer</button>
+                    <button class="btn-filtro" onclick="filtrarVentas('semana', this)">Semana</button>
+                    <button class="btn-filtro" onclick="filtrarVentas('mes', this)">Mes</button>
+                    <button class="btn-filtro" onclick="filtrarVentas('rango', this)">📅 Rango</button>
+                </div>
+
+                <div id="rango-fechas" class="rango-fechas" style="display:none;">
+                    <div class="rango-inputs">
+                        <div class="input-group">
+                            <label>Desde:</label>
+                            <input type="date" id="fecha-desde">
+                        </div>
+                        <div class="input-group">
+                            <label>Hasta:</label>
+                            <input type="date" id="fecha-hasta">
+                        </div>
+                        <button class="btn btn-primary" onclick="filtrarVentasRango()">Buscar</button>
+                    </div>
+                </div>
+
+                <div class="historial-resumen" id="historial-resumen">
+                    <div class="resumen-item">
+                        <span class="resumen-label">💰 Total vendido:</span>
+                        <span class="resumen-valor" id="historial-total">$0</span>
+                    </div>
+                    <div class="resumen-item">
+                        <span class="resumen-label">🧾 Facturas:</span>
+                        <span class="resumen-valor" id="historial-cantidad">0</span>
+                    </div>
+                </div>
+
+                <div id="lista-historial" class="ventas-list">
+                    <p class="empty-msg">No hay ventas en este período</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- VISTA: INVENTARIO                            -->
+        <!-- ============================================ -->
+        <div id="vista-inventario" class="vista-app">
+            <div class="page-content">
+                <h2 class="page-title">📦 Inventario</h2>
+
+                <div class="inventario-toolbar">
+                    <input type="text" id="buscar-producto-inv" class="search-input" placeholder="🔍 Buscar producto..." oninput="buscarProductoInventario(this.value)">
+                    <button class="btn btn-primary" onclick="abrirModalProducto()">+ Agregar</button>
+                </div>
+
+                <div class="filtro-categorias" id="filtro-categorias">
+                    <button class="btn-cat activo" onclick="filtrarCategoria(null, this)">Todas</button>
+                </div>
+
+                <div id="tabla-inventario" class="tabla-container">
+                    <table class="tabla">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Referencia</th>
+                                <th>Valor</th>
+                                <th>Stock</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-productos">
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Vista de tarjetas para móvil -->
+                <div id="cards-inventario" class="cards-container">
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- MODAL: AGREGAR/EDITAR PRODUCTO               -->
+        <!-- ============================================ -->
+        <div id="modal-producto" class="modal" style="display:none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modal-titulo">📦 Agregar Producto</h3>
+                    <button class="btn-close" onclick="cerrarModalProducto()">✕</button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="producto-id">
+                    <div class="input-group">
+                        <label>Nombre *</label>
+                        <input type="text" id="producto-nombre" placeholder="Ej: Cargador USB-C Rápido">
+                    </div>
+                    <div class="input-group">
+                        <label>Referencia (color, talla, modelo, etc.)</label>
+                        <input type="text" id="producto-referencia" placeholder="Ej: Negro, Talla M, 2 metros">
+                    </div>
+                    <div class="input-group">
+                        <label>Valor (precio) *</label>
+                        <input type="number" id="producto-valor" placeholder="Ej: 25000" min="0">
+                    </div>
+                    <div class="input-group">
+                        <label>Unidades en stock *</label>
+                        <input type="number" id="producto-unidad" placeholder="Ej: 50" min="0">
+                    </div>
+                    <div class="input-group">
+                        <label>Categoría</label>
+                        <select id="producto-categoria">
+                            <option value="">Sin categoría</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="cerrarModalProducto()">Cancelar</button>
+                    <button class="btn btn-primary" onclick="guardarProducto()">💾 Guardar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- MODAL: DETALLE DE VENTA                      -->
+        <!-- ============================================ -->
+        <div id="modal-venta-detalle" class="modal" style="display:none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>🧾 Detalle de Venta</h3>
+                    <button class="btn-close" onclick="cerrarModalVentaDetalle()">✕</button>
+                </div>
+                <div class="modal-body" id="detalle-venta-contenido">
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="cerrarModalVentaDetalle()">Cerrar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- NOTIFICACIÓN TOAST                           -->
+        <!-- ============================================ -->
+        <div id="toast" class="toast" style="display:none;">
+            <span id="toast-msg"></span>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- NAVEGACIÓN INFERIOR (MÓVIL Y DESKTOP)        -->
+        <!-- ============================================ -->
+        <nav class="bottom-nav">
+            <button class="nav-item activo" onclick="cambiarVista('dashboard', this)">
+                <span class="nav-icon">📊</span>
+                <span class="nav-label">Inicio</span>
+            </button>
+            <button class="nav-item" onclick="cambiarVista('venta', this)">
+                <span class="nav-icon">🧾</span>
+                <span class="nav-label">Vender</span>
+            </button>
+            <button class="nav-item" onclick="cambiarVista('historial', this)">
+                <span class="nav-icon">📋</span>
+                <span class="nav-label">Ventas</span>
+            </button>
+            <button class="nav-item" onclick="cambiarVista('inventario', this)">
+                <span class="nav-icon">📦</span>
+                <span class="nav-label">Inventario</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="app.js"></script>
+</body>
+</html>
